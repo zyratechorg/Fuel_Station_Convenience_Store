@@ -45,8 +45,8 @@ if (menuBtn && navLinks) {
     menuBtn.setAttribute('aria-expanded', String(isOpen));
   });
 
-  navLinks.querySelectorAll('a').forEach((link) => {
-    link.addEventListener('click', () => {
+  navLinks.querySelectorAll('a, button[data-open-cta]').forEach((item) => {
+    item.addEventListener('click', () => {
       navLinks.classList.remove('open');
       menuBtn.setAttribute('aria-expanded', 'false');
     });
@@ -75,23 +75,6 @@ document.querySelectorAll('[data-year]').forEach((el) => {
   el.textContent = new Date().getFullYear();
 });
 
-const EYE_OPEN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
-const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
-
-document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
-  btn.innerHTML = EYE_OPEN_SVG;
-  btn.addEventListener('click', () => {
-    const wrap = btn.closest('.password-wrap');
-    const input = wrap ? wrap.querySelector('input') : null;
-    if (!input) return;
-    const isHidden = input.type === 'password';
-    input.type = isHidden ? 'text' : 'password';
-    btn.innerHTML = isHidden ? EYE_OFF_SVG : EYE_OPEN_SVG;
-    btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
-    btn.setAttribute('aria-pressed', String(isHidden));
-  });
-});
-
 const topBtn = $('[data-top]');
 if (topBtn) {
   const toggleTopBtn = () => {
@@ -114,15 +97,91 @@ document.querySelectorAll('form[data-demo]').forEach((form) => {
   });
 });
 
-document.querySelectorAll('[data-social-auth]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const card = btn.closest('.auth-card');
-    const msg = card ? $('[data-message]', card) : null;
-    if (msg) {
-      msg.textContent = `Continue with ${btn.dataset.socialAuth} selected (demo).`;
+/* Interactive Quick Stop CTA Modal */
+const ctaTriggers = document.querySelectorAll('[data-open-cta]');
+if (ctaTriggers.length > 0) {
+  const backdrop = document.createElement('div');
+  backdrop.className = 'cta-backdrop';
+  backdrop.setAttribute('role', 'dialog');
+  backdrop.setAttribute('aria-modal', 'true');
+  backdrop.setAttribute('aria-labelledby', 'cta-modal-title');
+  backdrop.innerHTML = `
+    <div class="cta-modal">
+      <div class="cta-modal-head">
+        <div>
+          <span class="tag" style="margin-bottom:8px">Instant Quick Stop</span>
+          <h2 id="cta-modal-title">Plan your Waypoint+ stop</h2>
+          <p>Select your station hub and service to get an instant express pass—no login needed.</p>
+        </div>
+        <button type="button" class="cta-close" data-close-cta aria-label="Close quick stop planner">×</button>
+      </div>
+      <form data-cta-form>
+        <div class="field">
+          <label for="cta-hub">Preferred Station Hub</label>
+          <select id="cta-hub">
+            <option>Highway Flagship Plaza</option>
+            <option>City Center Express Market</option>
+            <option>Airport Corridor Hub</option>
+            <option>Harbor Tech Park Station</option>
+            <option>Westside Express Travel Plaza</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cta-service">Service or Perk</label>
+          <select id="cta-service">
+            <option>Express Fuel &amp; Car Wash Bundle ($5 Off)</option>
+            <option>150 kW EV Fast Charge Bay</option>
+            <option>Morning Coffee + Bakery Combo ($4.99)</option>
+            <option>Store Pickup (Motor Oil / Travel Essentials)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cta-name">Driver Name or Vehicle Plate (optional)</label>
+          <input id="cta-name" placeholder="e.g. Alex Morgan or TN-09-AB">
+        </div>
+        <button class="btn" type="submit" style="width:100%">Generate Instant Stop Pass ↗</button>
+      </form>
+      <div class="cta-pass-box" data-pass-result aria-live="polite"></div>
+    </div>
+  `;
+  body.appendChild(backdrop);
+
+  const closeBtn = $('[data-close-cta]', backdrop);
+  const ctaForm = $('[data-cta-form]', backdrop);
+  const passBox = $('[data-pass-result]', backdrop);
+  const hubSelect = $('#cta-hub', backdrop);
+  const serviceSelect = $('#cta-service', backdrop);
+  const nameInput = $('#cta-name', backdrop);
+
+  const openModal = (e) => {
+    if (e) e.preventDefault();
+    backdrop.classList.add('open');
+    hubSelect.focus();
+  };
+
+  const closeModal = () => {
+    backdrop.classList.remove('open');
+  };
+
+  ctaTriggers.forEach((trigger) => trigger.addEventListener('click', openModal));
+  closeBtn.addEventListener('click', closeModal);
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) closeModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && backdrop.classList.contains('open')) {
+      closeModal();
     }
   });
-});
+
+  ctaForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const code = 'WP-' + Math.floor(1000 + Math.random() * 9000);
+    const label = nameInput.value.trim() ? ` for ${nameInput.value.trim()}` : '';
+    passBox.innerHTML = `<strong>Pass Ready${label}!</strong><br>Show code at <span>${hubSelect.value}</span> for <span>${serviceSelect.value}</span>.<span class="cta-pass-code">${code}</span>`;
+    passBox.classList.add('show');
+  });
+}
 
 const FALLBACK_SVG =
   'data:image/svg+xml;charset=UTF-8,' +
